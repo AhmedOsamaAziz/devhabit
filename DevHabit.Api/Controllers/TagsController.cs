@@ -25,7 +25,7 @@ public sealed class TagsController(ApplicationDbContext dbContext) : ControllerB
 
         TagsCollectionDto habitsCollectionDto = new TagsCollectionDto
         {
-            Data = tags
+            Items = tags
         };
 
         return Ok(habitsCollectionDto);

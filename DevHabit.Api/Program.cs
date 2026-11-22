@@ -1,11 +1,17 @@
 using DevHabit.Api.Database;
+using DevHabit.Api.DTOs.Habits;
+using DevHabit.Api.Entities;
 using DevHabit.Api.Extensions;
 using DevHabit.Api.Middleware;
+using DevHabit.Api.Services;
+using DevHabit.Api.Services.Sorting;
 
 using FluentValidation;
 
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Migrations;
+
+using Newtonsoft.Json.Serialization;
 
 using Npgsql;
 
@@ -17,11 +23,12 @@ using OpenTelemetry.Trace;
 WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddControllers(options =>
-{
-    options.ReturnHttpNotAcceptable = true;
-})
-.AddNewtonsoftJson()
-.AddXmlSerializerFormatters();
+    {
+        options.ReturnHttpNotAcceptable = true;
+    })
+    .AddNewtonsoftJson(options =>
+        options.SerializerSettings.ContractResolver = new CamelCasePropertyNamesContractResolver())
+    .AddXmlSerializerFormatters();
 
 builder.Services.AddOpenApi();
 
@@ -77,6 +84,18 @@ builder.Services.AddDbContext<ApplicationDbContext>(options =>
                 .MigrationsHistoryTable(HistoryRepository.DefaultTableName, Schemas.Application))
         .UseSnakeCaseNamingConvention());
 // -- Db Context --
+
+
+// Sorting
+builder.Services.AddTransient<SortMappingProvider>();
+builder.Services.AddSingleton<ISortMappingDefinition, SortMappingDefinition<HabitDto, Habit>>(_ =>
+    HabitMappings.SortMapping);
+// -- Sorting --
+
+
+// DataShaping
+builder.Services.AddTransient<DataShapingService>();
+// -- DataShaping --
 
 
 WebApplication app = builder.Build();

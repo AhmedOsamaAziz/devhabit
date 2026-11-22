@@ -1,11 +1,15 @@
-using System.Linq.Expressions;
+#pragma warning disable CA1862
+
+using System.Dynamic;
 
 using DevHabit.Api.Database;
+using DevHabit.Api.DTOs.Common;
 using DevHabit.Api.DTOs.Habits;
 using DevHabit.Api.Entities;
+using DevHabit.Api.Services;
+using DevHabit.Api.Services.Sorting;
 
 using FluentValidation;
-using FluentValidation.Results;
 
 using Microsoft.AspNetCore.JsonPatch;
 using Microsoft.AspNetCore.Mvc;
@@ -16,59 +20,105 @@ namespace DevHabit.Api.Controllers;
 [ApiController]
 [Route("habits")]
 public class HabitsController(ApplicationDbContext dbContext) : ControllerBase
-{       
+{
     [HttpGet]
-    public async Task<ActionResult<HabitsCollectionDto>> GetHabits([FromQuery] HabitsQueryParameters query)
+    public async Task<IActionResult> GetHabits(
+        [FromQuery] HabitsQueryParameters query,
+        SortMappingProvider sortMappingProvider,
+        DataShapingService dataShapingService)
     {
         query.Search ??= query.Search?.Trim().ToLowerInvariant();
-        
-        #pragma warning disable CA1862
-        List<HabitDto> habits = await dbContext
+
+        if (!sortMappingProvider.ValidateMappings<HabitDto, Habit>(query.Sort))
+        {
+            return Problem(
+                statusCode: StatusCodes.Status400BadRequest,
+                detail: $"The Provided sort parameter isn't valid: '{query.Sort}'");
+        }
+
+        if (!dataShapingService.Validate<HabitDto>(query.Fields))
+        {
+            return Problem(
+                statusCode: StatusCodes.Status400BadRequest,
+                detail: $"The Provided data shaping parameter aren't valid: '{query.Fields}'");
+        }
+
+        SortMapping[] sortMappings = sortMappingProvider.GetMappings<HabitDto, Habit>();
+
+        IQueryable<HabitDto> habitsQuery = dbContext
             .Habits
-            .Where(h => query.Search == null || 
+            .Where(h => query.Search == null ||
                         h.Name.ToLower().Contains(query.Search) ||
-                        h.Description != null && h.Description.ToLower().Contains(query.Search))
+                        (h.Description != null && h.Description.ToLower().Contains(query.Search)))
             .Where(h => query.Type == null || h.Type == query.Type)
             .Where(h => query.Status == null || h.Status == query.Status)
-            .Select(HabitQueries.ProjectToDto())
+            .ApplySort(query.Sort, sortMappings)
+            .Select(HabitQueries.ProjectToDto());
+
+        int totalCount = await habitsQuery.CountAsync();
+        List<HabitDto> habits = await habitsQuery
+            .Skip((query.Page - 1) * query.PageSize)
+            .Take(query.PageSize)
             .ToListAsync();
-        HabitsCollectionDto habitsCollectionDto = new()
+
+        PaginationResult<ExpandoObject> paginationResult = new()
         {
-            Data = habits
+            Items = dataShapingService.ShapeCollectionData(habits, query.Fields),
+            Page = query.Page,
+            PageSize = query.PageSize,
+            TotalCount = totalCount
         };
-        return Ok(habitsCollectionDto);
+
+        return Ok(paginationResult);
     }
 
     [HttpGet("{id}")]
-    public async Task<ActionResult<HabitWithTagsDto>> GetHabit(string id)
+    public async Task<IActionResult> GetHabit(
+        string id,
+        string? fields,
+        DataShapingService dataShapingService)
     {
+        if (!dataShapingService.Validate<HabitWithTagsDto>(fields))
+        {
+            return Problem(
+                statusCode: StatusCodes.Status400BadRequest,
+                detail: $"The Provided data shaping parameter aren't valid: '{fields}'");
+        }
+
         HabitWithTagsDto? habit = await dbContext
             .Habits
-            .Where(h=> h.Id == id)
+            .Where(h => h.Id == id)
             .Select(HabitQueries.ProjectToDtoWithTags())
             .FirstOrDefaultAsync();
+
         if (habit is null)
         {
             return NotFound();
         }
-        return Ok(habit);
+
+        ExpandoObject shapedHabitDto = dataShapingService.ShapeData(habit, fields);
+
+        return Ok(shapedHabitDto);
     }
-    
+
     [HttpPost]
     public async Task<ActionResult<HabitDto>> CreateHabit(
-        [FromBody] CreateHabitDto  createHabitDto,
+        [FromBody] CreateHabitDto createHabitDto,
         IValidator<CreateHabitDto> validator)
     {
         await validator.ValidateAndThrowAsync(createHabitDto);
-        
+
         Habit habit = createHabitDto.ToEntity();
 
         dbContext.Habits.Add(habit);
         await dbContext.SaveChangesAsync();
-        
+
         HabitDto habitDto = habit.ToDto();
 
-        return CreatedAtAction(nameof(GetHabit), new { id = habitDto.Id }, habitDto);
+        return CreatedAtAction(nameof(GetHabit), new
+        {
+            id = habitDto.Id
+        }, habitDto);
     }
 
     [HttpPut("{id}")]
@@ -83,7 +133,7 @@ public class HabitsController(ApplicationDbContext dbContext) : ControllerBase
 
         habit.UpdateFromDto(updateHabitDto);
         await dbContext.SaveChangesAsync();
-        
+
         return NoContent();
     }
 
@@ -96,7 +146,7 @@ public class HabitsController(ApplicationDbContext dbContext) : ControllerBase
         {
             return NotFound();
         }
-        
+
         HabitDto habitDto = habit.ToDto();
         patchDoc.ApplyTo(habitDto, ModelState);
 
@@ -104,13 +154,13 @@ public class HabitsController(ApplicationDbContext dbContext) : ControllerBase
         {
             return ValidationProblem(ModelState);
         }
-        
+
         habit.Name = habitDto.Name;
         habit.Description = habitDto.Description;
         habit.UpdatedAtUtc = DateTime.UtcNow;
-        
+
         await dbContext.SaveChangesAsync();
-        
+
         return NoContent();
     }
 
@@ -123,10 +173,10 @@ public class HabitsController(ApplicationDbContext dbContext) : ControllerBase
         {
             return NotFound();
         }
-        
+
         dbContext.Habits.Remove(habit);
         await dbContext.SaveChangesAsync();
-        
+
         return NoContent();
     }
 }
