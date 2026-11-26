@@ -17,6 +17,6 @@ public sealed class HabitWithTagsDto
     public required DateTime? CreatedAtUtc { get; init; }
     public DateTime? UpdatedAtUtc { get; init; }
     public DateTime? LastCompletedAtUtc { get; set; }
-    
+
     public required List<string> Tags { get; init; }
 }

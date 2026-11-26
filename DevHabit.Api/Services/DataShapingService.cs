@@ -2,6 +2,8 @@ using System.Collections.Concurrent;
 using System.Dynamic;
 using System.Reflection;
 
+using DevHabit.Api.DTOs.Common;
+
 namespace DevHabit.Api.Services;
 
 public sealed class DataShapingService
@@ -35,7 +37,10 @@ public sealed class DataShapingService
         return (ExpandoObject)shapedObject;
     }
 
-    public List<ExpandoObject> ShapeCollectionData<T>(IEnumerable<T> items, string? fields)
+    public List<ExpandoObject> ShapeCollectionData<T>(
+        IEnumerable<T> items,
+        string? fields,
+        Func<T, List<LinkDto>>? linksFactory = null)
     {
         HashSet<string> fieldsSet = fields?
             .Split(',', StringSplitOptions.RemoveEmptyEntries)
@@ -60,6 +65,11 @@ public sealed class DataShapingService
             foreach (PropertyInfo propertyInfo in propertyInfos)
             {
                 shapedObject[propertyInfo.Name] = propertyInfo.GetValue(item);
+            }
+
+            if (linksFactory is not null)
+            {
+                shapedObject["links"] = linksFactory(item);
             }
 
             shapedObjects.Add((ExpandoObject)shapedObject);

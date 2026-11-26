@@ -11,10 +11,12 @@ namespace DevHabit.Api.Controllers;
 [Route("habits/{habitId}/tags")]
 public class HabitTagsController(ApplicationDbContext dbContext) : ControllerBase
 {
-    [HttpPut()]
+    public static readonly string Name = nameof(HabitTagsController).Replace("Controller", "");
+
+    [HttpPut]
     public async Task<ActionResult> UpsertHabitTags(string habitId, UpsertHabitTagsDto upsertHabitTagsDto)
     {
-        Habit habit =await dbContext.Habits
+        Habit habit = await dbContext.Habits
             .Include(h => h.HabitTags)
             .FirstOrDefaultAsync(h => h.Id == habitId);
 
@@ -22,14 +24,14 @@ public class HabitTagsController(ApplicationDbContext dbContext) : ControllerBas
         {
             return NotFound();
         }
-        
+
         // Check existing habitTags to make sure no duplication occurs
         HashSet<string> currentTagIds = habit.HabitTags.Select(h => h.TagId).ToHashSet();
         if (currentTagIds.SetEquals(upsertHabitTagsDto.TagIds))
         {
             return NoContent();
         }
-        
+
         // check if the provided Ids are exists in the tags table
         List<string> existingTagIds = await dbContext
             .Tags
@@ -40,20 +42,20 @@ public class HabitTagsController(ApplicationDbContext dbContext) : ControllerBas
         {
             return BadRequest("One or more tag Ids is invalid");
         }
-        
+
         // Remove old tags that are NO LONGER in the incoming list
         habit.HabitTags.RemoveAll(ht => !upsertHabitTagsDto.TagIds.Contains(ht.TagId));
-        
+
         // add the new tags except the already existing ones
         List<string> tagIdsToAdd = upsertHabitTagsDto.TagIds.Except(currentTagIds).ToList();
         habit.HabitTags.AddRange(tagIdsToAdd.Select(tagId => new HabitTag
         {
             HabitId = habit.Id,
             TagId = tagId,
-            CreatedAtUtc = DateTime.UtcNow,
+            CreatedAtUtc = DateTime.UtcNow
         }));
         await dbContext.SaveChangesAsync();
-        
+
         return Ok();
     }
 
@@ -67,10 +69,10 @@ public class HabitTagsController(ApplicationDbContext dbContext) : ControllerBas
         {
             return NotFound();
         }
-        
+
         dbContext.HabitTags.Remove(habitTag);
         await dbContext.SaveChangesAsync();
-        
+
         return NoContent();
     }
 }
