@@ -1,4 +1,4 @@
-﻿services:
+services:
   devhabit.api:
     image: devhabit.api
     build:
@@ -15,9 +15,13 @@
       ## Here the "devhabit.Aspire" is referring to the service name below
       - OTEL_EXPORTER_OTLP_ENDPOINT=http://devhabit.aspire:18889  
       - OTEL_EXPORTER_OTLP_PROTOCOL=grpc
+    volumes:
+      - ${HOME}/.microsoft/usersecrets:/home/app/.microsoft/usersecrets:ro
     depends_on:
-      - devhabit.aspire
-      - devhabit.postgres
+      devhabit.aspire:
+        condition: service_started
+      devhabit.postgres:
+        condition: service_healthy
 
   devhabit.postgres:
     image: postgres:17.2
@@ -26,9 +30,14 @@
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
     volumes:
-      - ./.containers/postgres_data:/var/lib/postgresql/data
+      - devhabit_postgres_data:/var/lib/postgresql/data
     ports:
       - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d devhabit"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
 
   devhabit.aspire:
       image: mcr.microsoft.com/dotnet/aspire-dashboard:latest
@@ -38,4 +47,7 @@
         - "18889:18889" # OTLP gRPC endpoint (also accessible from host if running API outside Docker)
       environment:
         - DOTNET_DASHBOARD_UNSECURED_ALLOW_ANONYMOUS=true
+
+volumes:
+  devhabit_postgres_data:
     

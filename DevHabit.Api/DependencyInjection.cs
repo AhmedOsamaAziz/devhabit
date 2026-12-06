@@ -1,3 +1,6 @@
+using System.Net.Http.Headers;
+using System.Text;
+
 using Asp.Versioning;
 
 using DevHabit.Api.Database;
@@ -6,13 +9,17 @@ using DevHabit.Api.Entities;
 using DevHabit.Api.Middleware;
 using DevHabit.Api.Services;
 using DevHabit.Api.Services.Sorting;
+using DevHabit.Api.Settings;
 
 using FluentValidation;
 
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Formatters;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Migrations;
+using Microsoft.IdentityModel.Tokens;
 
 using Newtonsoft.Json.Serialization;
 
@@ -105,7 +112,6 @@ public static class DependencyInjection
 
     public static WebApplicationBuilder AddDatabase(this WebApplicationBuilder builder)
     {
-        // DB Context
         builder.Services.AddDbContext<ApplicationDbContext>(options =>
             options
                 .UseNpgsql(
@@ -113,7 +119,14 @@ public static class DependencyInjection
                     npgsqlOptions => npgsqlOptions
                         .MigrationsHistoryTable(HistoryRepository.DefaultTableName, Schemas.Application))
                 .UseSnakeCaseNamingConvention());
-        // -- Db Context --
+
+        builder.Services.AddDbContext<ApplicationIdentityDbContext>(options =>
+            options
+                .UseNpgsql(
+                    builder.Configuration.GetConnectionString("Database"),
+                    npgsqlOptions => npgsqlOptions
+                        .MigrationsHistoryTable(HistoryRepository.DefaultTableName, Schemas.Identity))
+                .UseSnakeCaseNamingConvention());
 
         return builder;
     }
@@ -156,6 +169,96 @@ public static class DependencyInjection
 
         builder.Services.AddHttpContextAccessor();
         builder.Services.AddTransient<LinkService>();
+
+        builder.Services.AddTransient<TokenProvider>();
+
+        builder.Services.AddMemoryCache();
+        builder.Services.AddScoped<UserContext>();
+
+        builder.Services.AddScoped<GitHubAccessTokenService>();
+        builder.Services.AddTransient<GitHubService>();
+        builder.Services
+            .AddHttpClient("github")
+            .ConfigureHttpClient(client =>
+            {
+                client.BaseAddress = new Uri("https://api.github.com");
+
+                //Mandatory -> and our .Net was always passing it on the fly on any request,
+                // the same for browser it inject it on the fly with any request
+                client.DefaultRequestHeaders
+                    .UserAgent.Add(new ProductInfoHeaderValue("DevHabit", "1.0"));
+
+                client.DefaultRequestHeaders
+                    .Accept.Add(new MediaTypeWithQualityHeaderValue("application/vnd.github+json"));
+            });
+
+        // Encryption
+        builder.Services.AddOptions<EncryptionOptions>()
+            .Bind(builder.Configuration.GetSection("Encryption"))
+            .Validate(
+                options =>
+                {
+                    if (string.IsNullOrWhiteSpace(options.Key))
+                    {
+                        return false;
+                    }
+
+                    byte[] buffer = new byte[32];
+                    return Convert.TryFromBase64String(options.Key, buffer, out int bytesWritten) && bytesWritten == 32;
+                },
+                "Configuration 'Encryption:Key' must be a valid Base64-encoded 32-byte (256-bit) AES key.")
+            .ValidateOnStart();
+        builder.Services.AddTransient<EncryptionService>();
+
+        return builder;
+    }
+
+    public static WebApplicationBuilder AddAuthenticationServices(
+        this WebApplicationBuilder builder)
+    {
+        // Identity
+        builder.Services
+            .AddIdentity<IdentityUser, IdentityRole>()
+            .AddEntityFrameworkStores<ApplicationIdentityDbContext>();
+
+        // Configuration
+        //// Dependency injection
+        builder.Services.AddOptions<JwtAuthOptions>()
+            .Bind(builder.Configuration.GetSection("Jwt"))
+            .Validate(
+                options => !string.IsNullOrWhiteSpace(options.Key),
+                "Configuration 'Jwt:Key' is missing. Set it via dotnet user-secrets or environment variables (Jwt__Key).")
+            .ValidateOnStart();
+
+        //// Fetch the actual data so it can be used below
+        JwtAuthOptions jwtAuthOptions = builder.Configuration.GetSection("Jwt").Get<JwtAuthOptions>()
+            ?? throw new InvalidOperationException("Configuration section 'Jwt' is missing.");
+
+        if (string.IsNullOrWhiteSpace(jwtAuthOptions.Key))
+        {
+            throw new InvalidOperationException(
+                "Configuration 'Jwt:Key' is missing. Set it via dotnet user-secrets or environment variables (Jwt__Key).");
+        }
+
+        // Jwt
+        builder.Services
+            .AddAuthentication(options =>
+            {
+                options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
+                options.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
+            })
+            .AddJwtBearer(options =>
+            {
+                options.TokenValidationParameters = new TokenValidationParameters
+                {
+                    ValidIssuer = jwtAuthOptions.Issuer,
+                    ValidAudience = jwtAuthOptions.Audience,
+                    IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtAuthOptions.Key))
+                };
+            });
+
+        // Authorization Support
+        builder.Services.AddAuthorization();
 
         return builder;
     }

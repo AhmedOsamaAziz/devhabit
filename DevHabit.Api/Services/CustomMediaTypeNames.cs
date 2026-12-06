@@ -12,5 +12,7 @@ public static class CustomMediaTypeNames
 
         public const string HateoasJsonV1 = "application/vnd.devhabit.hateoas.1+json";
         public const string HateoasJsonV2 = "application/vnd.devhabit.hateoas.2+json";
+
+        public const string HateoasSubType = "hateoas";
     }
 }

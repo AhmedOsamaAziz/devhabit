@@ -9,6 +9,8 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <CodeAnalysisTreatWarningsAsErrors>true</CodeAnalysisTreatWarningsAsErrors>
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+    <BaseOutputPath Condition="'$(DOTNET_RUNNING_IN_CONTAINER)' != 'true' and '$(HOME)' != ''">$(HOME)/.dotnet-build-cache/DevHabit/bin/$(MSBuildProjectName)/</BaseOutputPath>
+    <BaseIntermediateOutputPath Condition="'$(DOTNET_RUNNING_IN_CONTAINER)' != 'true' and '$(HOME)' != ''">$(HOME)/.dotnet-build-cache/DevHabit/obj/$(MSBuildProjectName)/</BaseIntermediateOutputPath>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="SonarAnalyzer.CSharp">

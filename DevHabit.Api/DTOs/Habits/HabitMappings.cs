@@ -1,5 +1,3 @@
-using System.Linq.Expressions;
-
 using DevHabit.Api.Entities;
 using DevHabit.Api.Services.Sorting;
 
@@ -33,23 +31,34 @@ public static class HabitMappings
             new SortMapping(nameof(HabitDto.LastCompletedAtUtc), nameof(Habit.LastCompletedAtUtc))
         ]
     };
-    public static Habit ToEntity(this CreateHabitDto dto)
+
+    public static Habit ToEntity(this CreateHabitDto dto, string userId)
     {
         Habit habit = new()
         {
             Id = $"h_{Guid.CreateVersion7()}",
+            UserId = userId,
             Name = dto.Name,
             Description = dto.Description,
             Type = dto.Type,
-            Frequency = new Frequency { Type = dto.Frequency.Type, TimesPerPeriod = dto.Frequency.TimesPerPeriod },
-            Target = new Target { Value = dto.Target.Value, Unit = dto.Target.Unit },
+            Frequency = new Frequency
+            {
+                Type = dto.Frequency.Type,
+                TimesPerPeriod = dto.Frequency.TimesPerPeriod
+            },
+            Target = new Target
+            {
+                Value = dto.Target.Value,
+                Unit = dto.Target.Unit
+            },
             Status = HabitStatus.Ongoing,
             IsArchived = false,
             EndDate = dto.EndDate,
             Milestone = dto.Milestone is not null
                 ? new Milestone
                 {
-                    Target = dto.Milestone.Target, Current = 0 // Initialize current progress to 0
+                    Target = dto.Milestone.Target,
+                    Current = 0 // Initialize current progress to 0
                 }
                 : null,
             CreatedAtUtc = DateTime.UtcNow
@@ -67,14 +76,26 @@ public static class HabitMappings
             Description = habit.Description,
             Type = habit.Type,
             Frequency =
-                new FrequencyDto { Type = habit.Frequency.Type, TimesPerPeriod = habit.Frequency.TimesPerPeriod },
-            Target = new TargetDto { Value = habit.Target.Value, Unit = habit.Target.Unit },
+                new FrequencyDto
+                {
+                    Type = habit.Frequency.Type,
+                    TimesPerPeriod = habit.Frequency.TimesPerPeriod
+                },
+            Target = new TargetDto
+            {
+                Value = habit.Target.Value,
+                Unit = habit.Target.Unit
+            },
             Status = habit.Status,
             IsArchived = habit.IsArchived,
             EndDate = habit.EndDate,
             Milestone = habit.Milestone == null
                 ? null
-                : new MilestoneDto { Target = habit.Milestone.Target, Current = habit.Milestone.Current },
+                : new MilestoneDto
+                {
+                    Target = habit.Milestone.Target,
+                    Current = habit.Milestone.Current
+                },
             CreatedAtUtc = habit.CreatedAtUtc,
             UpdatedAtUtc = habit.UpdatedAtUtc,
             LastCompletedAtUtc = habit.LastCompletedAtUtc
@@ -90,10 +111,18 @@ public static class HabitMappings
         habit.EndDate = dto.EndDate;
 
         // Update frequency (assuming it's immutable, create new instance)
-        habit.Frequency = new Frequency { Type = dto.Frequency.Type, TimesPerPeriod = dto.Frequency.TimesPerPeriod };
+        habit.Frequency = new Frequency
+        {
+            Type = dto.Frequency.Type,
+            TimesPerPeriod = dto.Frequency.TimesPerPeriod
+        };
 
         // Update target
-        habit.Target = new Target { Value = dto.Target.Value, Unit = dto.Target.Unit };
+        habit.Target = new Target
+        {
+            Value = dto.Target.Value,
+            Unit = dto.Target.Unit
+        };
 
         // Update milestone if provided
         if (dto.Milestone != null)

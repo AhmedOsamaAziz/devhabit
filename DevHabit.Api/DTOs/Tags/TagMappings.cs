@@ -4,11 +4,12 @@ namespace DevHabit.Api.DTOs.Tags;
 
 public static class TagMappings
 {
-    public static Tag ToEntity(this CreateTagDto dto)
+    public static Tag ToEntity(this CreateTagDto dto, string userId)
     {
         Tag habit = new()
         {
             Id = $"t_{Guid.CreateVersion7()}",
+            UserId = userId,
             Name = dto.Name,
             Description = dto.Description,
             CreatedAtUtc = DateTime.UtcNow
@@ -28,7 +29,7 @@ public static class TagMappings
             UpdatedAtUtc = tag.UpdatedAtUtc
         };
     }
-    
+
     public static void UpdateFromDto(this Tag tag, UpdateTagDto dto)
     {
         tag.Name = dto.Name;
