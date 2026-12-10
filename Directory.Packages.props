@@ -2,18 +2,20 @@
   <PropertyGroup>
     <!-- Enable central package management, https://learn.microsoft.com/en-us/nuget/consume-packages/Central-Package-Management -->
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+    <CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>
   </PropertyGroup>
   <ItemGroup>
     <PackageVersion Include="Asp.Versioning.Mvc" Version="10.2.1"/>
     <PackageVersion Include="FluentValidation.DependencyInjectionExtensions" Version="12.2.0"/>
-    <PackageVersion Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.15"/>
-    <PackageVersion Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="10.0.15"/>
-    <PackageVersion Include="Microsoft.AspNetCore.JsonPatch" Version="10.0.14"/>
-    <PackageVersion Include="Microsoft.AspNetCore.Mvc.NewtonsoftJson" Version="10.0.14"/>
-    <PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="10.0.14"/>
+    <PackageVersion Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.16"/>
+    <PackageVersion Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="10.0.16"/>
+    <PackageVersion Include="Microsoft.AspNetCore.JsonPatch" Version="10.0.16"/>
+    <PackageVersion Include="Microsoft.AspNetCore.Mvc.NewtonsoftJson" Version="10.0.16"/>
+    <PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="10.0.16"/>
+    <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="10.0.16"/>
     <!-- Database -->
     <PackageVersion Include="EFCore.NamingConventions" Version="10.0.1"/>
-    <PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.14"/>
+    <PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.16"/>
     <PackageVersion Include="Microsoft.EntityFrameworkCore.Tools" Version="11.0.0-rc.3.26522.148"/>
     <PackageVersion Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.3"/>
     <!--Open Telemetry -->
