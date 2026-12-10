@@ -23,6 +23,7 @@
     <PackageVersion Include="OpenTelemetry.Instrumentation.AspNetCore" Version="1.20.2"/>
     <PackageVersion Include="OpenTelemetry.Instrumentation.Http" Version="1.20.2"/>
     <PackageVersion Include="OpenTelemetry.Instrumentation.Runtime" Version="1.20.1"/>
+    <PackageVersion Include="Quartz.Extensions.Hosting" Version="4.9.2"/>
     <PackageVersion Include="SonarAnalyzer.CSharp" Version="10.35.0.4138"/>
     <PackageVersion Include="System.Linq.Dynamic.Core" Version="1.7.4"/>
   </ItemGroup>

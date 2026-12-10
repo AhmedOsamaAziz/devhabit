@@ -1,4 +1,5 @@
 using DevHabit.Api.Database;
+using DevHabit.Api.DTOs.Common;
 using DevHabit.Api.DTOs.Users;
 using DevHabit.Api.Entities;
 using DevHabit.Api.Services;
@@ -14,7 +15,8 @@ namespace DevHabit.Api.Controllers;
 [Route("users")]
 public class UsersController(
     ApplicationDbContext dbContext,
-    UserContext userContext) : ControllerBase
+    UserContext userContext,
+    LinkService linkService) : ControllerBase
 {
     [HttpGet("{id}")]
     [Authorize(Roles = Roles.Admin)]
@@ -48,7 +50,7 @@ public class UsersController(
     }
 
     [HttpGet("me")]
-    public async Task<ActionResult<UserDto>> GetCurrentUser()
+    public async Task<ActionResult<UserDto>> GetCurrentUser([FromHeader] AcceptHeaderDto acceptHeaderDto)
     {
         string? userId = await userContext.GetUserIdAsync();
         if (string.IsNullOrWhiteSpace(userId))
@@ -56,16 +58,56 @@ public class UsersController(
             return Unauthorized();
         }
 
-        UserDto user = await dbContext.Users
+        UserDto userDto = await dbContext.Users
             .Where(u => u.Id == userId)
             .Select(UserQueries.ProjectToDto())
             .FirstOrDefaultAsync();
 
+
+        if (userDto is null)
+        {
+            return NotFound();
+        }
+
+        if (acceptHeaderDto.IncludeLinks)
+        {
+            userDto.Links = CreateLinksForUser();
+        }
+
+        return Ok(userDto);
+    }
+
+    [HttpPut("me/profile")]
+    public async Task<ActionResult> UpdateProfile(UpdateUserProfileDto dto)
+    {
+        string? userId = await userContext.GetUserIdAsync();
+        if (string.IsNullOrWhiteSpace(userId))
+        {
+            return Unauthorized();
+        }
+
+        User? user = await dbContext.Users.FirstOrDefaultAsync(u => u.Id == userId);
         if (user is null)
         {
             return NotFound();
         }
 
-        return Ok(user);
+        user.Name = dto.Name;
+        user.UpdatedAtUtc = DateTime.UtcNow;
+
+        await dbContext.SaveChangesAsync();
+
+        return NoContent();
+    }
+
+    private List<LinkDto> CreateLinksForUser()
+    {
+        List<LinkDto> links =
+        [
+            linkService.Create(nameof(GetCurrentUser), "self", HttpMethods.Get),
+            linkService.Create(nameof(UpdateProfile), "update-profile", HttpMethods.Put)
+        ];
+
+        return links;
     }
 }

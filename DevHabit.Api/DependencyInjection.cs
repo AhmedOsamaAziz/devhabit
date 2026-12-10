@@ -6,6 +6,7 @@ using Asp.Versioning;
 using DevHabit.Api.Database;
 using DevHabit.Api.DTOs.Habits;
 using DevHabit.Api.Entities;
+using DevHabit.Api.Jobs;
 using DevHabit.Api.Middleware;
 using DevHabit.Api.Services;
 using DevHabit.Api.Services.Sorting;
@@ -29,6 +30,8 @@ using OpenTelemetry;
 using OpenTelemetry.Metrics;
 using OpenTelemetry.Resources;
 using OpenTelemetry.Trace;
+
+using Quartz;
 
 namespace DevHabit.Api;
 
@@ -208,7 +211,11 @@ public static class DependencyInjection
                 },
                 "Configuration 'Encryption:Key' must be a valid Base64-encoded 32-byte (256-bit) AES key.")
             .ValidateOnStart();
+
         builder.Services.AddTransient<EncryptionService>();
+
+        builder.Services.Configure<GitHubAutomationOptions>(
+            builder.Configuration.GetSection(GitHubAutomationOptions.SectionName));
 
         return builder;
     }
@@ -232,7 +239,8 @@ public static class DependencyInjection
 
         //// Fetch the actual data so it can be used below
         JwtAuthOptions jwtAuthOptions = builder.Configuration.GetSection("Jwt").Get<JwtAuthOptions>()
-            ?? throw new InvalidOperationException("Configuration section 'Jwt' is missing.");
+                                        ?? throw new InvalidOperationException(
+                                            "Configuration section 'Jwt' is missing.");
 
         if (string.IsNullOrWhiteSpace(jwtAuthOptions.Key))
         {
@@ -259,6 +267,60 @@ public static class DependencyInjection
 
         // Authorization Support
         builder.Services.AddAuthorization();
+
+        return builder;
+    }
+
+    /// <summary>
+    ///     Registers and configures Quartz.NET background job scheduling and its ASP.NET Core hosted service.
+    /// </summary>
+    /// <param name="builder">The web application builder to register background job services into.</param>
+    /// <returns>The same <see cref="WebApplicationBuilder" /> instance for fluent chaining.</returns>
+    public static WebApplicationBuilder AddBackgroundJobs(this WebApplicationBuilder builder)
+    {
+        // 1. Configure Quartz services, job definitions, and schedules in the DI container
+        builder.Services.AddQuartz(q =>
+        {
+            // 2. Register the "What": define the manager job and give it a unique Quartz key
+            q.AddJob<GitHubAutomationSchedulerJob>(opts => opts.WithIdentity("github-automation-scheduler"));
+
+            // 3. Register the "When": attach a recurring timer trigger to that job key
+            q.AddTrigger(opts => opts
+                .ForJob("github-automation-scheduler")
+                .WithIdentity("github-automation-scheduler-trigger")
+                .WithSimpleSchedule(s =>
+                {
+                    // 4. Bind strongly typed interval settings from appsettings.json / environment variables
+                    GitHubAutomationOptions settings = builder.Configuration
+                        .GetSection(GitHubAutomationOptions.SectionName)
+                        .Get<GitHubAutomationOptions>()!;
+
+                    // 5. Fire every N minutes continuously for the lifetime of the application
+                    s.WithInterval(TimeSpan.FromMinutes(settings.ScanIntervalMinutes))
+                        .RepeatForever();
+                }));
+        });
+
+        // 6. Start the Quartz background worker loop with ASP.NET Core and wait for active jobs on shutdown
+        builder.Services.AddQuartzHostedService(options => options.WaitForJobsToComplete = true);
+
+        return builder;
+    }
+
+    public static WebApplicationBuilder AddCorsPolicy(this WebApplicationBuilder builder)
+    {
+        CorsOptions corsOptions = builder.Configuration.GetSection(CorsOptions.SectionName).Get<CorsOptions>()!;
+
+        builder.Services.AddCors(options =>
+        {
+            options.AddPolicy(CorsOptions.PolicyName, policy =>
+            {
+                policy
+                    .WithOrigins(corsOptions.AllowedOrigins)
+                    .AllowAnyMethod()
+                    .AllowAnyHeader();
+            });
+        });
 
         return builder;
     }

@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace DevHabit.Api.DTOs.GitHub;
 
-public sealed class GitHubAccessTokenService(ApplicationDbContext dbContext)
+public sealed class GitHubAccessTokenDto(ApplicationDbContext dbContext)
 {
     public async Task StoreAsync(
         string userId,
